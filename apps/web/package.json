@@ -1,0 +1,24 @@
+{
+  "name": "@alhakeem/web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Al-Hakeem Dental Clinic Web Dashboard & Patient Booking Portal (Next.js 15 + TypeScript + Vanilla CSS)",
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "lucide-react": "^0.487.0",
+    "next": "^15.5.12",
+    "react": "19.0.0",
+    "react-dom": "19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.0.12",
+    "@types/react-dom": "^19.0.4",
+    "typescript": "^5.8.3"
+  }
+}
