@@ -1,0 +1,455 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  DENTIST
+  RECEPTIONIST
+  ACCOUNTANT
+  PATIENT
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  CHECKED_IN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum ToothCondition {
+  HEALTHY
+  CARIES
+  FILLED
+  CROWN
+  ROOT_CANAL
+  IMPLANT
+  MISSING
+  EXTRACTION_NEEDED
+  BRIDGE
+}
+
+enum TreatmentStatus {
+  PROPOSED
+  APPROVED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum ConsultationUrgency {
+  ROUTINE
+  URGENT
+  EMERGENCY
+}
+
+enum ConsultationStatus {
+  OPEN
+  ANSWERED
+  CLOSED
+}
+
+enum LabOrderStatus {
+  ORDERED
+  IN_LAB
+  READY
+  DELIVERED
+  CANCELLED
+}
+
+enum InvoiceStatus {
+  UNPAID
+  PARTIAL
+  PAID
+  VOID
+}
+
+enum PaymentMethod {
+  CASH
+  MADA
+  CARD
+  BANK_TRANSFER
+  INSURANCE
+}
+
+enum ClaimStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+}
+
+enum StockMovementType {
+  IN
+  OUT
+  ADJUSTMENT
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  phone        String?
+  passwordHash String
+  fullNameAr   String
+  fullNameEn   String
+  role         UserRole @default(PATIENT)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  patientProfile PatientProfile?
+  dentistProfile DentistProfile?
+  messages       ConsultationMessage[]
+  auditLogs      AuditLog[]
+
+  @@index([role])
+}
+
+model Branch {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  nameAr    String
+  nameEn    String
+  cityAr    String
+  cityEn    String
+  addressAr String
+  phone     String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  chairs   DentalChair[]
+  dentists DentistProfile[]
+}
+
+model DentalChair {
+  id        String   @id @default(cuid())
+  branchId  String
+  branch    Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  code      String   @unique
+  nameAr    String
+  nameEn    String
+  isActive  Boolean  @default(true)
+
+  appointments Appointment[]
+}
+
+model DentistProfile {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branchId       String?
+  branch         Branch?  @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  licenseNumber  String   @unique
+  specialtyAr    String
+  specialtyEn    String
+  bioAr          String?
+  bioEn          String?
+  consultationFee Decimal @default(150) @db.Decimal(10, 2)
+  yearsExperience Int     @default(5)
+  workingDays    String   @default("SUN,MON,TUE,WED,THU")
+  shiftStart     String   @default("09:00")
+  shiftEnd       String   @default("17:00")
+
+  appointments   Appointment[]
+  toothRecords   ToothRecord[]
+  treatmentPlans TreatmentPlan[]
+  consultations  Consultation[]
+  prescriptions  Prescription[]
+  labOrders      LabOrder[]
+}
+
+model PatientProfile {
+  id                 String    @id @default(cuid())
+  userId             String?   @unique
+  user               User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  fileNumber         String    @unique
+  fullNameAr         String
+  fullNameEn         String
+  nationalId         String?   @unique
+  phone              String
+  email              String?
+  dateOfBirth        DateTime?
+  gender             Gender    @default(MALE)
+  bloodGroup         String?
+  allergies          String?
+  chronicConditions  String?
+  emergencyContact   String?
+  insuranceProvider  String?
+  insurancePolicyNo  String?
+  notes              String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  appointments   Appointment[]
+  toothRecords   ToothRecord[]
+  treatmentPlans TreatmentPlan[]
+  consultations  Consultation[]
+  prescriptions  Prescription[]
+  labOrders      LabOrder[]
+  invoices       Invoice[]
+
+  @@index([phone])
+  @@index([fullNameAr])
+}
+
+model DentalService {
+  id              String   @id @default(cuid())
+  code            String   @unique
+  categoryAr      String
+  categoryEn      String
+  nameAr          String
+  nameEn          String
+  durationMinutes Int      @default(30)
+  price           Decimal  @db.Decimal(10, 2)
+  isActive        Boolean  @default(true)
+
+  appointments   Appointment[]
+  treatmentItems TreatmentItem[]
+}
+
+model Appointment {
+  id              String            @id @default(cuid())
+  referenceCode   String            @unique
+  patientId       String
+  patient         PatientProfile    @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  dentistId       String
+  dentist         DentistProfile    @relation(fields: [dentistId], references: [id], onDelete: Restrict)
+  chairId         String?
+  chair           DentalChair?      @relation(fields: [chairId], references: [id], onDelete: SetNull)
+  serviceId       String
+  service         DentalService     @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  startsAt        DateTime
+  endsAt          DateTime
+  status          AppointmentStatus @default(PENDING)
+  reason          String?
+  clinicalNotes   String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([dentistId, startsAt])
+  @@index([patientId, startsAt])
+  @@index([status])
+}
+
+model ToothRecord {
+  id          String         @id @default(cuid())
+  patientId   String
+  patient     PatientProfile @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  dentistId   String?
+  dentist     DentistProfile? @relation(fields: [dentistId], references: [id], onDelete: SetNull)
+  toothNumber Int
+  condition   ToothCondition @default(HEALTHY)
+  surface     String?
+  notes       String?
+  updatedAt   DateTime       @updatedAt
+
+  @@unique([patientId, toothNumber])
+}
+
+model TreatmentPlan {
+  id          String          @id @default(cuid())
+  code        String          @unique
+  patientId   String
+  patient     PatientProfile  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  dentistId   String
+  dentist     DentistProfile  @relation(fields: [dentistId], references: [id], onDelete: Restrict)
+  titleAr     String
+  titleEn     String
+  status      TreatmentStatus @default(PROPOSED)
+  notes       String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  items TreatmentItem[]
+}
+
+model TreatmentItem {
+  id          String          @id @default(cuid())
+  planId      String
+  plan        TreatmentPlan   @relation(fields: [planId], references: [id], onDelete: Cascade)
+  serviceId   String
+  service     DentalService   @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  toothNumber Int?
+  unitPrice   Decimal         @db.Decimal(10, 2)
+  quantity    Int             @default(1)
+  status      TreatmentStatus @default(PROPOSED)
+  notes       String?
+}
+
+model Consultation {
+  id          String              @id @default(cuid())
+  reference   String              @unique
+  patientId   String
+  patient     PatientProfile      @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  dentistId   String?
+  dentist     DentistProfile?     @relation(fields: [dentistId], references: [id], onDelete: SetNull)
+  subject     String
+  urgency     ConsultationUrgency @default(ROUTINE)
+  status      ConsultationStatus  @default(OPEN)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  messages ConsultationMessage[]
+
+  @@index([status, urgency])
+}
+
+model ConsultationMessage {
+  id             String       @id @default(cuid())
+  consultationId String
+  consultation   Consultation @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+  senderId       String?
+  sender         User?        @relation(fields: [senderId], references: [id], onDelete: SetNull)
+  senderRole     UserRole     @default(PATIENT)
+  body           String
+  createdAt      DateTime     @default(now())
+}
+
+model Prescription {
+  id           String         @id @default(cuid())
+  code         String         @unique
+  patientId    String
+  patient      PatientProfile @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  dentistId    String
+  dentist      DentistProfile @relation(fields: [dentistId], references: [id], onDelete: Restrict)
+  diagnosis    String
+  instructions String?
+  issuedAt     DateTime       @default(now())
+
+  items PrescriptionItem[]
+}
+
+model PrescriptionItem {
+  id             String       @id @default(cuid())
+  prescriptionId String
+  prescription   Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  medication     String
+  dosage         String
+  frequency      String
+  durationDays   Int
+}
+
+model LabOrder {
+  id           String         @id @default(cuid())
+  code         String         @unique
+  patientId    String
+  patient      PatientProfile @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  dentistId    String
+  dentist      DentistProfile @relation(fields: [dentistId], references: [id], onDelete: Restrict)
+  labName      String
+  caseType     String
+  toothNumbers String?
+  shade        String?
+  dueDate      DateTime
+  cost         Decimal        @db.Decimal(10, 2)
+  status       LabOrderStatus @default(ORDERED)
+  notes        String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+}
+
+model Invoice {
+  id            String        @id @default(cuid())
+  invoiceNumber String        @unique
+  patientId     String
+  patient       PatientProfile @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  subtotal      Decimal       @db.Decimal(10, 2)
+  discount      Decimal       @default(0) @db.Decimal(10, 2)
+  vatRate       Decimal       @default(0.15) @db.Decimal(5, 4)
+  vatAmount     Decimal       @db.Decimal(10, 2)
+  total         Decimal       @db.Decimal(10, 2)
+  paidAmount    Decimal       @default(0) @db.Decimal(10, 2)
+  status        InvoiceStatus @default(UNPAID)
+  issuedAt      DateTime      @default(now())
+  notes         String?
+
+  items    InvoiceItem[]
+  payments Payment[]
+  claims   InsuranceClaim[]
+}
+
+model InvoiceItem {
+  id          String  @id @default(cuid())
+  invoiceId   String
+  invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  description String
+  quantity    Int     @default(1)
+  unitPrice   Decimal @db.Decimal(10, 2)
+  lineTotal   Decimal @db.Decimal(10, 2)
+}
+
+model Payment {
+  id        String        @id @default(cuid())
+  invoiceId String
+  invoice   Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amount    Decimal       @db.Decimal(10, 2)
+  method    PaymentMethod
+  reference String?
+  paidAt    DateTime      @default(now())
+}
+
+model InsuranceClaim {
+  id         String      @id @default(cuid())
+  invoiceId  String
+  invoice    Invoice     @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  provider   String
+  policyNo   String
+  claimedAmt Decimal     @db.Decimal(10, 2)
+  status     ClaimStatus @default(SUBMITTED)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+}
+
+model InventoryItem {
+  id           String   @id @default(cuid())
+  sku          String   @unique
+  nameAr       String
+  nameEn       String
+  category     String
+  unit         String
+  quantity     Int      @default(0)
+  reorderLevel Int      @default(10)
+  unitCost     Decimal  @db.Decimal(10, 2)
+  supplier     String?
+  expiryDate   DateTime?
+  updatedAt    DateTime @updatedAt
+
+  movements StockMovement[]
+}
+
+model StockMovement {
+  id        String            @id @default(cuid())
+  itemId    String
+  item      InventoryItem     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  type      StockMovementType
+  quantity  Int
+  note      String?
+  createdAt DateTime          @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  entity    String
+  entityId  String?
+  ipAddress String?
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  @@index([entity, createdAt])
+}

@@ -1,0 +1,77 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: alhakeem-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-alhakeem}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-alhakeem_dev_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-alhakeem_dental}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-alhakeem} -d ${POSTGRES_DB:-alhakeem_dental}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    container_name: alhakeem-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      API_PORT: 4000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-alhakeem}:${POSTGRES_PASSWORD:-alhakeem_dev_pass}@postgres:5432/${POSTGRES_DB:-alhakeem_dental}?schema=public
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev_only_replace_with_32_char_secret_key_a}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev_only_replace_with_32_char_secret_key_b}
+      CLINIC_CURRENCY: ${CLINIC_CURRENCY:-SAR}
+      CLINIC_VAT_RATE: ${CLINIC_VAT_RATE:-0.15}
+    ports:
+      - "4000:4000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:4000/api/v1/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000/api/v1}
+    container_name: alhakeem-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000/api/v1}
+    ports:
+      - "3000:3000"
+
+  pgadmin:
+    image: dpage/pgadmin4:8
+    container_name: alhakeem-pgadmin
+    profiles: ["tools"]
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@alhakeem.local
+      PGADMIN_DEFAULT_PASSWORD: change_me_pgadmin
+    ports:
+      - "5050:80"
+    depends_on:
+      - postgres
+
+volumes:
+  postgres_data:

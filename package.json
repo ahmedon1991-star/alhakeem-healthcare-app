@@ -1,0 +1,24 @@
+{
+  "name": "alhakeem-healthcare-app",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Al-Hakeem Dental Clinic — Full-Stack Healthcare Platform (Flutter + Next.js + Node.js/TypeScript + PostgreSQL + Docker)",
+  "scripts": {
+    "api:dev": "npm --prefix apps/api run dev",
+    "api:build": "npm --prefix apps/api run build",
+    "api:typecheck": "npm --prefix apps/api run typecheck",
+    "api:test": "npm --prefix apps/api run test",
+    "api:prisma:generate": "npm --prefix apps/api run prisma:generate",
+    "api:prisma:migrate": "npm --prefix apps/api run prisma:migrate",
+    "api:prisma:seed": "npm --prefix apps/api run prisma:seed",
+    "web:dev": "npm --prefix apps/web run dev",
+    "web:build": "npm --prefix apps/web run build",
+    "web:typecheck": "npm --prefix apps/web run typecheck",
+    "docker:up": "docker compose up --build -d",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
